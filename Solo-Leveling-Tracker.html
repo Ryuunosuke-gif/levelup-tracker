@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOLO LEVELING - Daily Training</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a0614;color:#e9e4ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:620px;margin:0 auto;padding:16px 16px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#2a0a5e,#120826);border:1px solid #7c3aed;border-radius:16px;padding:16px;box-shadow:0 0 30px #7c3aed55}
+.level{font-size:42px;font-weight:900;line-height:1}.level span{font-size:16px;color:#c4b5fd}
+.badge{background:#a855f7;color:#fff;padding:6px 10px;border-radius:999px;font-weight:800;font-size:12px}
+.card{background:#160b2e;border:1px solid #3b2a6b;border-radius:16px;padding:16px;margin-top:14px}
+h1{margin:0;font-size:22px;letter-spacing:1px}h1 i{color:#a855f7;font-style:normal}
+.sub{color:#a89fc7;font-size:13px;margin-top:4px}
+.reward{display:none;background:#fef08a;color:#111827;padding:10px;border-radius:10px;font-weight:800;margin-top:12px}
+.reward.show{display:block}
+.task{display:flex;gap:12px;align-items:center;background:#1e123f;border:1px solid #31215e;border-radius:12px;padding:12px;margin-top:10px}
+.task.done{border-color:#22c55e;background:#0f2a1e}
+.emoji{font-size:26px}.info{flex:1}.info b{display:block}.bar{height:8px;background:#2e2160;border-radius:99px;overflow:hidden;margin-top:6px}.fill{height:100%;background:linear-gradient(90deg,#a855f7,#22d3ee);width:0%}
+.controls{display:flex;gap:6px;align-items:center;margin-top:8px}.controls button{background:#2e2160;color:#fff;border:1px solid #4c3790;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer}.controls input{width:64px;background:#0a0614;color:#fff;border:1px solid #4c3790;border-radius:8px;padding:6px;text-align:center}
+.count{font-weight:900}.check{width:32px;height:32px;border-radius:50%;border:2px solid #7c3aed;display:grid;place-items:center;font-size:18px;cursor:pointer;background:#0a0614}
+.check.on{background:#22c55e;border-color:#22c55e}
+.big{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#06b6d4);color:#fff;font-weight:900;font-size:17px;cursor:pointer}
+.big:disabled{opacity:.5}.ghost{background:#241647;color:#c4b5fd;border:1px solid #4c3790;padding:8px 12px;border-radius:10px;cursor:pointer}
+.result{display:none;margin-top:14px;padding:16px;border-radius:14px;text-align:center;font-weight:900}.result.show{display:block}.win{background:#052e1b;border:1px solid #22c55e;color:#a7f3d0}.fail{background:#450a0a;border:1px solid #ef4444;color:#fecaca}
+.history{font-size:13px;line-height:1.8;color:#c4b5fd;white-space:pre-wrap}
+.small{font-size:12px;color:#8f84b8}
+</style></head><body><div class="wrap">
+<div class="top"><div><div class="small">HUNTER LEVEL</div><div class="level" id="lvl">1 <span>LV</span></div><div class="small" id="stats"></div></div><div style="text-align:right"><span class="badge">SYSTEM</span><div class="small" id="date" style="margin-top:8px"></div><div class="small" id="streak"></div></div></div>
+<div class="card"><h1><i>⚔️</i> DAILY QUEST</h1><div class="sub">Complete all tasks once per day. Fail = punishment. Succeed = +1 Level.</div><div id="reward" class="reward">🎁 REWARD ACTIVE: Reduced Day — requirements cut in HALF today!</div><div id="tasks"></div>
+<button class="big" id="completeBtn">COMPLETE DAY →</button><div id="result" class="result"></div><div id="punish" style="display:none;margin-top:12px"></div></div>
+<div class="card"><b>📜 HISTORY</b><div id="hist" class="history"></div><button class="ghost" onclick="if(confirm('Clear all data?')){localStorage.removeItem('sl_tracker');location.reload()}">Reset All Data</button></div>
+<div class="small" style="margin-top:12px">Every 20 levels (20, 40, 60...) you earn a Reduced Day. Next day's quest is halved.</div>
+</div><script>
+const KEY='sl_tracker';
+let state=JSON.parse(localStorage.getItem(KEY)||'null');
+let today=new Date().toISOString().slice(0,10);
+if(!state) state={level:1,totalDays:0,history:[],lastDate:today,progress:{},submitted:false,punishmentDone:false,rewardPending:false,rewardActive:false};
+if(state.lastDate!==today){
+  // new day - check if reward should activate
+  if(state.rewardPending){state.rewardActive=true;state.rewardPending=false;}
+  else state.rewardActive=false;
+  state.lastDate=today; state.progress={}; state.submitted=false; state.punishmentDone=false; save();
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function baseTasks(){ const half=state.rewardActive; return [
+ {id:'push',name:'Push-ups',emoji:'💪',target:half?50:100},
+ {id:'sit',name:'Sit-ups',emoji:'🔥',target:half?50:100},
+ {id:'squat',name:'Squats',emoji:'🦵',target:half?50:100},
+ {id:'pull',name:'Pull-ups',emoji:'🏋️',target:half?50:100},
+ {id:'steps',name:'Steps',emoji:'👟',target:half?5000:10000,step:1000},
+ {id:'read',name:'Read a Book Today',emoji:'📖',target:1,book:true},
+];}
+function render(){
+ document.getElementById('date').textContent=new Date().toDateString();
+ document.getElementById('lvl').innerHTML=state.level+' <span>LV</span>';
+ document.getElementById('stats').textContent=`Days: ${state.totalDays} • Next reward at LV ${Math.ceil(state.level/20)*20}`;
+ document.getElementById('streak').textContent='Total Completed: '+state.totalDays;
+ document.getElementById('reward').classList.toggle('show',state.rewardActive);
+ const el=document.getElementById('tasks'); el.innerHTML='';
+ baseTasks().forEach(t=>{
+   let val=state.progress[t.id]||0; let done=val>=t.target;
+   let d=document.createElement('div'); d.className='task'+(done?' done':'');
+   d.innerHTML=`<div class="emoji">${t.emoji}</div><div class="info"><b>${t.name}</b><div class="small">Target: ${t.target.toLocaleString()} ${t.book?'(tick when done)':''}</div><div class="bar"><div class="fill" style="width:${Math.min(100,val/t.target*100)}%"></div></div><div class="controls">
+   ${t.book?`<button onclick="setVal('${t.id}',${val?0:1})">${val?'Undo':'Mark Done'}</button>`:`<button onclick="add('${t.id}',-${t.step||10})">-10</button><button onclick="add('${t.id}',${t.step||10})">+${t.step||10}</button><input type="number" value="${val}" onchange="setVal('${t.id}',this.value)">`}<span class="count">${val} / ${t.target}</span></div></div><div class="check ${done?'on':''}" onclick="toggle('${t.id}',${t.target})">${done?'✓':''}</div>`;
+   el.appendChild(d);
+ });
+ document.getElementById('completeBtn').disabled=!!state.submitted;
+ document.getElementById('completeBtn').textContent=state.submitted?'DAY SUBMITTED — COME BACK TOMORROW':'COMPLETE DAY →';
+ if(state.submitted) showResult();
+ document.getElementById('hist').textContent=state.history.length?state.history.slice().reverse().map(h=>`${h.date} — ${h.success?'✅ SUCCESS +1 LV → LV '+h.levelAfter:'❌ FAILED — Punishment'} (${h.note||''})`).join('\n'):'No days yet. Start today.';
+}
+function add(id,n){ if(state.submitted) return; state.progress[id]=Math.max(0,(state.progress[id]||0)+n); save(); render();}
+function setVal(id,v){ if(state.submitted) return; state.progress[id]=Math.max(0,parseInt(v)||0); save(); render();}
+function toggle(id,target){ if(state.submitted) return; state.progress[id]=(state.progress[id]||0)>=target?0:target; save(); render();}
+function showResult(){
+  let last=state.history[state.history.length-1]; if(!last||last.date!==today) return;
+  let r=document.getElementById('result'); r.classList.add('show'); r.className='result show '+(last.success?'win':'fail');
+  r.innerHTML=last.success?`🎉 CONGRATS! +1 LEVEL<br>YOU ARE NOW LEVEL ${last.levelAfter}`:`💀 YOU FAILED THE DAY<br>PUNISHMENT: 50 EXTRA OF EACH`;
+  if(!last.success){ let p=document.getElementById('punish'); p.style.display='block'; p.innerHTML=`<div class="card" style="margin:0"><b>⚠️ PUNISHMENT — Do 50 extra of each:</b><br>50 Push-ups • 50 Sit-ups • 50 Squats • 50 Pull-ups<br><br><button class="ghost" onclick="punishDone()">I Did The Punishment ✓</button> <span class="small">${state.punishmentDone?'Punishment done ✓':''}</span></div>`; }
+}
+function punishDone(){ state.punishmentDone=true; save(); render(); alert('Punishment logged. Come back stronger tomorrow.');}
+document.getElementById('completeBtn').onclick=()=>{
+ if(state.submitted) return;
+ let tasks=baseTasks(); let all=tasks.every(t=>(state.progress[t.id]||0)>=t.target);
+ state.submitted=true; state.totalDays++;
+ if(all){ state.level++; let newLevel=state.level; if(newLevel%20===0){ state.rewardPending=true; } state.history.push({date:today,success:true,levelAfter:newLevel,note:state.rewardPending?'Reward earned! Next day halved':''}); }
+ else { state.history.push({date:today,success:false,levelAfter:state.level,note:'Punishment: 50 extra each'}); }
+ save(); render(); window.scrollTo({top:0,behavior:'smooth'});
+};
+render();
+</script></body></html>
